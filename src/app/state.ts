@@ -4,7 +4,6 @@ export type Sub = 'video' | 'song' | 'check';
 export const MIN_TRIM_MS = 500;
 export const DRIFT_LIMIT_S = 0.035;
 export const PEAK_HZ = 500;
-export const LOCK_HALF_S = 4;
 export const SNAP_PX = 8;
 export const RATES = [1, 0.75, 0.5, 0.25];
 export const DEFAULT_VIDEO_BITRATE = 14_000_000;
@@ -54,8 +53,6 @@ export const S = {
   buffer: null as AudioBuffer | null,
   peaks: null as Float32Array | null,
   hz: 50,
-  motion: null as Float32Array | null,
-  motionScale: 1,
   onset: null as Float32Array | null,
   beats: null as number[] | null,
   autoBarPhase: 0,

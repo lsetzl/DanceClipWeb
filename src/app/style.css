@@ -111,9 +111,8 @@ body[data-sub=video] [data-when=video], body[data-sub=song] [data-when=song], bo
 body[data-step=sync][data-sub=video] #transport .frames { display: flex; }
 .fineHead { display: flex; justify-content: space-between; align-items: baseline; gap: 8px; font-size: 12px; color: var(--dim); }
 #nudgeInfo { color: var(--accent2); }
-.fine { display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); gap: 5px; }
+.fine { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 5px; }
 .fine button { padding: 5px 0; white-space: pre-line; line-height: 1.25; min-width: 0; }
-.fine .lock { border-color: #2c6ea8; color: #bfe0ff; }
 .foot { display: flex; align-items: center; gap: 10px; margin-top: 2px; }
 .foot .next { flex: 1; padding: 9px 10px; font-size: 14px; }
 .next { background: #24553a; border-color: #2f7a4f; }
@@ -147,7 +146,7 @@ body[data-step=sync][data-sub=song] #timelines #cvOverview { display: block; }
 #timelines { position: relative; }
 #dragInfo { position: absolute; left: 14px; right: 14px; top: 6px; z-index: 5; background: #000d; padding: 4px 8px; border-radius: 6px; pointer-events: none; }
 #dragInfo:empty { display: none; }
-#cvMain { height: 250px; cursor: crosshair; }
+#cvMain { height: 200px; cursor: crosshair; }
 #tlScroll { position: relative; height: 12px; margin-top: 3px; background: #0c0e12; border-radius: 6px; cursor: pointer; touch-action: none; }
 #tlThumb { position: absolute; top: 1px; bottom: 1px; min-width: 16px; background: #3a4252; border-radius: 5px; cursor: grab; }
 #tlThumb:hover, #tlThumb.drag { background: #55607a; }

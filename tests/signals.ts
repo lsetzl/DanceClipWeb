@@ -23,17 +23,6 @@ export function beatAudio(sr = SR, dur = DUR): Float32Array {
   return y;
 }
 
-export function motionSignal(n: number, lagS: number): Float64Array {
-  const beats = Array.from({ length: Math.floor(DUR / PERIOD) + 2 }, (_, j) => T0 + j * PERIOD);
-  const m = new Float64Array(n);
-  for (let k = 0; k < n; k++) {
-    let peak = 0;
-    for (const b of beats) peak = Math.max(peak, Math.exp(-(((k / HZ - (b + lagS)) / 0.04) ** 2)));
-    m[k] = 1000 * peak + 80 * Math.sin(k * 0.37) ** 2 + 30 * Math.sin(k * 1.9) ** 2;
-  }
-  return m;
-}
-
 export function tones(sr: number, dur: number): Float32Array {
   const n = Math.floor(dur * sr);
   const y = new Float32Array(n);

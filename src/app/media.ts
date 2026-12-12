@@ -1,5 +1,5 @@
 import { ALL_FORMATS, BlobSource, Input } from 'mediabunny';
-import { analyzeAudio, analyzeMotion } from '../analysis/client';
+import { analyzeAudio } from '../analysis/client';
 import { estimateBarPhase } from '../dsp/bars';
 import { afterLoad } from './flow';
 import { t } from '../i18n';
@@ -116,7 +116,6 @@ async function loadVideo(file: File, handle: FileSystemFileHandle | null, { keep
     S.vInfo = info;
     S.fps = info.fps;
     S.vDur = video.duration || info.duration;
-    S.motion = null;
     viewFit();
     if (!keepProject || !S.p) {
       const prev = S.p;
@@ -129,7 +128,6 @@ async function loadVideo(file: File, handle: FileSystemFileHandle | null, { keep
     normalizeTrim();
     updateSourceInfo();
     layoutVideo();
-    loadVideoSignals(file);
     if (!info.canDecode) toast(t('warn.cannotExport', { codec: info.codec ?? '?' }), 'warn', 10000);
     if (info.rotation) toast(t('warn.rotTag', { deg: (360 - info.rotation) % 360 }), 'warn', 7000);
     if (info.hdr) toast(t('warn.hdr'), 'warn', 10000);
@@ -191,23 +189,6 @@ function computePeaks(buffer: AudioBuffer) {
   const mx = percentile(out, 0.995);
   for (let i = 0; i < n; i++) out[i] = Math.min(1, out[i] / mx);
   return out;
-}
-
-async function loadVideoSignals(file: File) {
-  status(t('status.motion', { p: 0 }));
-  try {
-    const m = await analyzeMotion(file, (f) => S.videoFile === file && status(t('status.motion', { p: Math.round(f * 100) })));
-    if (S.videoFile !== file) return;
-    // 30fps を 50Hz で取り出すと重複フレームの差分が 0 になりギザギザになるので、表示用に隣と max を取る
-    S.motion = Float32Array.from(m, (v, i) => Math.max(v, m[i + 1] ?? v));
-    S.motionScale = percentile(S.motion, 0.99);
-    S.dirty = true;
-    status('');
-  } catch (e) {
-    if (S.videoFile !== file) return;
-    status('');
-    toast(t('err.motion', { msg: e instanceof Error ? e.message : String(e) }), 'error');
-  }
 }
 
 async function loadAudioSignals(file: File) {

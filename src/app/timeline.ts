@@ -27,16 +27,17 @@ export function resizeCanvases() {
 }
 
 const COL = {
-  bg: '#101218', marker: '#ff7ad9', ruler: '#171a21', grid: '#262b36', text: '#8b92a3', motion: '#57d5e6',
+  bg: '#101218', marker: '#ff7ad9', ruler: '#171a21', grid: '#262b36', text: '#8b92a3',
   wave: '#56607a', play: '#ffffff', accent: '#4fb3ff', fade: '#ffc24f', shade: 'rgba(0,0,0,0.58)',
   beatSong: 'rgba(255,194,79,0.85)', beatVideo: 'rgba(255,194,79,0.35)', outside: '#08090c',
   barSong: '#ffe6a8', barVideo: 'rgba(255,214,130,0.7)',
 };
 const BEAT_MIN_PX = 12;
-const LAYOUT = { ruler: 18, song: 96, gap: 3 };
+// 動画の段は位置を示して掴むためだけの細い帯にし、残りを曲の波形に使う
+const LAYOUT = { ruler: 18, video: 44, gap: 3 };
 const lanes = (h: number) => {
-  const SY = LAYOUT.ruler, SH = Math.min(LAYOUT.song, Math.round((h - LAYOUT.ruler) * 0.42)), VY = SY + SH + LAYOUT.gap;
-  return { R: LAYOUT.ruler, SY, SH, VY, VH: h - VY };
+  const SY = LAYOUT.ruler, VH = LAYOUT.video, SH = h - SY - LAYOUT.gap - VH, VY = SY + SH + LAYOUT.gap;
+  return { R: LAYOUT.ruler, SY, SH, VY, VH };
 };
 type Lanes = ReturnType<typeof lanes>;
 
@@ -123,42 +124,6 @@ function vline(g: CanvasRenderingContext2D, x: number, y0: number, y1: number, c
   g.restore();
 }
 
-function drawMotion(g: CanvasRenderingContext2D, w: number, y: number, h: number) {
-  const motion = S.motion;
-  if (!motion) return;
-  const hz = S.hz, n = motion.length;
-  const v0 = tvOf(0, w), v1 = tvOf(w, w);
-  const i0 = Math.max(0, Math.floor(v0 * hz)), i1 = Math.min(n - 1, Math.ceil(v1 * hz));
-  if (i1 <= i0) return;
-  let hi = 0;
-  for (let i = i0; i <= i1; i++) if (motion[i] > hi) hi = motion[i];
-  hi = Math.max(hi, S.motionScale * 0.15, 1e-6);
-  const yv = (v: number) => y + h - 14 - Math.min(1, v / hi) * (h - 22);
-  const base = y + h - 12;
-  const perPx = (i1 - i0) / w;
-  g.beginPath();
-  g.moveTo(xvOf(i0 / hz, w), base);
-  if (perPx > 1) {
-    const px0 = Math.max(0, Math.floor(xvOf(i0 / hz, w))), px1 = Math.min(w, Math.ceil(xvOf(i1 / hz, w)));
-    for (let px = px0; px < px1; px++) {
-      const a = Math.max(0, Math.floor(tvOf(px, w) * hz)), b = Math.min(n - 1, Math.floor(tvOf(px + 1, w) * hz));
-      let m = 0;
-      for (let i = a; i <= b; i++) if (motion[i] > m) m = motion[i];
-      g.lineTo(px, yv(m));
-    }
-    g.lineTo(px1, base);
-  } else {
-    for (let i = i0; i <= i1; i++) g.lineTo(xvOf(i / hz, w), yv(motion[i]));
-    g.lineTo(xvOf(i1 / hz, w), base);
-  }
-  g.closePath();
-  g.fillStyle = 'rgba(87,213,230,0.28)';
-  g.fill();
-  g.strokeStyle = COL.motion;
-  g.lineWidth = 1.2;
-  g.stroke();
-}
-
 function drawWave(g: CanvasRenderingContext2D, w: number, y: number, h: number) {
   const peaks = S.peaks;
   if (!peaks) return;
@@ -237,7 +202,6 @@ function drawMain() {
   }
 
   drawWave(g, w, L.SY, L.SH);
-  drawMotion(g, w, L.VY, L.VH);
   const beats = S.beats;
   if (beats && beats.length > 1) {
     const spacing = ((beats[1] - beats[0]) / (V.t1 - V.t0)) * w;

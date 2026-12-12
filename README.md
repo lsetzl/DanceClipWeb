@@ -14,12 +14,12 @@ Your video and song never leave your device.
 ## 使い方 / How to use
 
 1. **選ぶ**: 動画と曲を選ぶ(ドロップでも可)。動画の音声は使いません
-2. **合わせる**: 動画の目印(踊り始めや決めの動き)と曲の目印(フレーズの頭)を 1 つずつ置くと、2 つが揃うように同期します。曲の目印は拍に吸い付けられます(オン / オフ可)。確認して、ずれていれば ±拍・±10ms・自動合わせで詰める
+2. **合わせる**: 動画の目印(踊り始めや決めの動き)と曲の目印(フレーズの頭)を 1 つずつ置くと、2 つが揃うように同期します。曲の目印は拍に吸い付けられます(オン / オフ可)。確認して、ずれていれば音を 1拍 / 10ms ずつ早く・遅くして詰める
 3. **範囲**: 使う範囲とフェードを決める(範囲はくり返し再生)
 4. **書き出す**
 
 1. **Choose** a video and a song. The video's own audio is not used
-2. **Sync**: put one mark on the video (e.g. the first move) and one on the song (e.g. the start of a phrase); they are lined up. Song marks can stick to beats (toggle). Check and fine-tune with ±Beat, ±10ms or Auto-align
+2. **Sync**: put one mark on the video (e.g. the first move) and one on the song (e.g. the start of a phrase); they are lined up. Song marks can stick to beats (toggle). Check, and if it is off, move the sound earlier or later by 1 beat or 10ms
 3. **Range**: choose the part to keep and the fades
 4. **Export**
 
@@ -55,7 +55,6 @@ npm run dev
 | `poc.html` | 書き出しだけを試す診断ページ(AAC エンコーダーの遅延、出力遅延の表示) |
 | `tests/dsp.test.ts` | 解析のテスト(`npm test`、CI でも実行)。合成信号に対するデスクトップ版(librosa / scipy / ffmpeg)の結果と一致するかを確かめる。正解データは `tools/make_fixtures.py` で作る |
 | `tests/dsp-compare.ts` | 実際の曲でのデスクトップ版との突き合わせ(手元用。`npx tsx tests/dsp-compare.ts <name> [song]`) |
-| `tests/lock-compare.ts` | 実データでの自動合わせの新旧比較(手元用) |
 | `tests/bars-compare.ts` | 小節の頭の推定を、研究用の検出器 beat_this の結果と比べる(手元用) |
 | `public/sw.js` | オフライン用の Service Worker。キャッシュするファイルの一覧はビルド時に `precache.json` として作る |
 | `tools/make_icons.py` | アイコンと SNS 共有用の画像を作る |

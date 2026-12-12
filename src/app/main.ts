@@ -1,7 +1,7 @@
 import '../messages';
 import './messages';
 import { applyI18n, lang, setLang, t, type Lang } from '../i18n';
-import { beatLock, changed, clampFades, nudge, resetBarPhase, setIn, setOut, setTrim, shiftBarPhase } from './actions';
+import { changed, clampFades, nudge, resetBarPhase, setIn, setOut, setTrim, shiftBarPhase } from './actions';
 import { frameStep, goStep, goSub, nextStep, setMarkForSub, setSnap, setSongMark, setVideoMark, updateFlow } from './flow';
 import { cancelRender, checkSupport, startRender } from './exporter';
 import { classify, exportProjectJson, handleDrop, importProjectJson, openAudio, openVideo, pickFile, renderRecent, type Picked } from './media';
@@ -84,7 +84,6 @@ function onKey(e: KeyboardEvent) {
     case 'KeyX': nudge(e.shiftKey ? 50 : 10); break;
     case 'KeyC': nudge(-beatMs()); break;
     case 'KeyV': nudge(beatMs()); break;
-    case 'KeyB': beatLock(); break;
     case 'KeyM': case 'Enter': setMarkForSub(); break;
     case 'KeyI': setIn(); break;
     case 'KeyO': setOut(); break;
@@ -188,7 +187,6 @@ function wire() {
     S.p!.video_ref_ms = S.p!.audio_ref_ms - v;
     changed({ sync: true });
   });
-  $('#btnLock').onclick = beatLock;
   $('#btnBarPrev').onclick = () => shiftBarPhase(-1);
   $('#btnBarNext').onclick = () => shiftBarPhase(1);
   $('#btnBarAuto').onclick = resetBarPhase;
