@@ -80,6 +80,10 @@
         <option value="0.25">0.25x</option>
       </select>
       <div class="times"><span class="lbl" id="tLabel"></span><span id="tNow" class="mono">0:00.000</span></div>
+      <div class="frames">
+        <button id="btnFramePrev" data-i18n="mark.framePrev"></button>
+        <button id="btnFrameNext" data-i18n="mark.frameNext"></button>
+      </div>
       <div class="spacer"></div>
       <span class="dim mono" id="driftInfo" data-i18n-title="tr.driftTitle"></span>
     </div>
@@ -106,25 +110,21 @@
         <button data-sub="check" data-i18n="sub.check"></button>
       </div>
       <div class="when" data-when="video">
-        <div class="row frames">
-          <button id="btnFramePrev" data-i18n="mark.framePrev"></button>
-          <button id="btnFrameNext" data-i18n="mark.frameNext"></button>
-        </div>
         <button id="btnMarkVideo" class="accent wide" data-i18n="mark.setVideo"></button>
       </div>
       <div class="when" data-when="song">
         <button id="btnMarkSong" class="accent wide" data-i18n="mark.setSong"></button>
       </div>
       <div class="when" data-when="check">
+        <div class="fineHead"><span data-i18n="sync.timing"></span><span class="mono" id="nudgeInfo"></span></div>
         <div class="fine">
-          <button data-nudge="-beat" title="C" data-i18n="sync.minusBeat"></button>
-          <button data-nudge="-10" title="Z">−10ms</button>
-          <button data-nudge="10" title="X">+10ms</button>
-          <button data-nudge="beat" title="V" data-i18n="sync.plusBeat"></button>
+          <button data-nudge="-beat" title="C" data-i18n="sync.later1Beat"></button>
+          <button data-nudge="-10" title="Z" data-i18n="sync.later10"></button>
+          <button data-nudge="10" title="X" data-i18n="sync.earlier10"></button>
+          <button data-nudge="beat" title="V" data-i18n="sync.earlier1Beat"></button>
+          <button id="btnLock" class="lock" data-i18n="sync.lock" data-i18n-title="sync.lockTitle"></button>
         </div>
-        <button id="btnLock" class="wide" data-i18n="sync.lock" data-i18n-title="sync.lockTitle"></button>
       </div>
-      <label class="toggle snapToggle"><input type="checkbox" id="chkSnap"><span data-i18n="mark.snap"></span></label>
       <div class="dim small" id="markInfo"></div>
       <details class="more">
         <summary data-i18n="more.details"></summary>
@@ -181,7 +181,10 @@
       </details>
     </div>
 
-    <button id="btnNext" class="next wide"></button>
+    <div class="foot">
+      <label class="toggle snapToggle"><input type="checkbox" id="chkSnap"><span data-i18n="mark.snap"></span></label>
+      <button id="btnNext" class="next"></button>
+    </div>
   </aside>
 </main>
 

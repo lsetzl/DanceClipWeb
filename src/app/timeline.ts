@@ -395,6 +395,7 @@ interface Drag {
   moved?: boolean;
   lastResync?: number;
   pointerId: number;
+  ev?: PointerEvent;
   pinch?: { d0: number; mid0: number; t0: number; t1: number };
 }
 
@@ -590,10 +591,42 @@ function endDrag() {
   setTimeout(() => showDragInfo(''), 1200);
 }
 
+// 端に寄せている間は、寄せた深さに応じた速さで表示範囲を送る
+const EDGE_PX = 32, EDGE_SPAN_PER_S = 0.7;
+let edgeRaf = 0, edgeLast = 0;
+
+function edgeDepth(x: number, w: number) {
+  if (x < EDGE_PX) return -Math.min(1, (EDGE_PX - x) / EDGE_PX);
+  if (x > w - EDGE_PX) return Math.min(1, (x - (w - EDGE_PX)) / EDGE_PX);
+  return 0;
+}
+
+function edgeTick(now: number) {
+  edgeRaf = 0;
+  const d = TL.dragging;
+  if (!d || d.src !== 'main' || !d.ev) return;
+  const p = canvasPos(d.ev, '#cvMain');
+  const k = edgeDepth(p.x, p.w);
+  if (!k) return;
+  const dt = Math.min(0.05, (now - edgeLast) / 1000);
+  edgeLast = now;
+  viewPan(k * Math.abs(k) * (V.t1 - V.t0) * EDGE_SPAN_PER_S * dt);
+  edgeRaf = requestAnimationFrame(edgeTick);
+  mainMove(d.ev);
+}
+
 function mainMove(e: PointerEvent) {
   const d = TL.dragging;
   if (!d || d.src !== 'main' || !S.p) return;
   const p = canvasPos(e, '#cvMain');
+  if (d.kind !== 'video') {
+    d.ev = e;
+    if (!edgeRaf && edgeDepth(p.x, p.w)) {
+      edgeLast = performance.now();
+      edgeRaf = requestAnimationFrame(edgeTick);
+    }
+    p.x = clamp(p.x, 0, p.w);
+  }
   const tv = tvOf(p.x, p.w);
   const tr = trimS()!;
   const durMs = Math.floor(S.vDur * 1000);

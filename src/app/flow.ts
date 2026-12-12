@@ -19,6 +19,9 @@ function viewAround(s: number, span: number) {
   viewSet(s - span / 2, s + span / 2);
 }
 
+// 狭い画面でも拍が見分けられる幅にする
+const spanFor = (pxPerS: number, min: number, max: number) => clamp($('#cvMain').clientWidth / pxPerS, min, max);
+
 function enterSub(sub: Sub) {
   const was = S.sub;
   S.sub = sub;
@@ -36,12 +39,12 @@ function enterSub(sub: Sub) {
     P.songOnly = true;
     // 動画は目印のコマを出しておく(合わせたい瞬間を見ながら曲を聴ける)
     if (a.video_ms != null) video.currentTime = a.video_ms / 1000;
-    viewAround(P.songPos, 20);
+    viewAround(P.songPos, spanFor(60, 5, 20));
   } else {
     P.pause();
     if (a.audio_ms != null && a.video_ms != null) {
       P.seek(Math.max(0, a.video_ms / 1000 - 2));
-      viewAround(a.audio_ms / 1000, 8);
+      viewAround(a.audio_ms / 1000, spanFor(120, 3, 8));
     }
   }
   updateFlow();

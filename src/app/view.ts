@@ -28,7 +28,7 @@ export function rotationCss() {
 
 const narrow = window.matchMedia('(max-width: 900px)');
 narrow.addEventListener('change', () => layoutVideo());
-window.addEventListener('resize', () => layoutVideo());
+new ResizeObserver(() => layoutVideo()).observe($('#stage'));
 
 export function layoutVideo() {
   const stage = $('#stage');
@@ -37,14 +37,8 @@ export function layoutVideo() {
   const r = rotationCss();
   const swap = r % 180 !== 0;
   const visW = swap ? vh : vw, visH = swap ? vw : vh;
-  // スマホでは枠の高さを動画の縦横比に合わせる(縦動画は画面の高さの 40% まで)
-  if (narrow.matches && $('#welcome').classList.contains('hidden')) {
-    stage.style.aspectRatio = 'auto';
-    stage.style.height = `${Math.round(Math.min((stage.clientWidth * visH) / visW, window.innerHeight * 0.4))}px`;
-  } else {
-    stage.style.aspectRatio = '';
-    stage.style.height = '';
-  }
+  // スマホでは 1 画面に収めるため、枠は残りの高さに広がり、動画の縦横比より高くはしない
+  stage.style.maxHeight = narrow.matches && $('#welcome').classList.contains('hidden') ? `${Math.round((stage.clientWidth * visH) / visW)}px` : '';
   const W = stage.clientWidth, H = stage.clientHeight;
   const s = Math.min(W / visW, H / visH);
   vw *= s;
@@ -68,6 +62,10 @@ export function updatePanels() {
   if (!p) return;
   const pos = videoPosMs();
   setInput('#inOffset', pos);
+  const a = p.anchor;
+  const dev = a?.video_ms != null && a.audio_ms != null ? pos - (a.audio_ms - a.video_ms) : null;
+  $('#nudgeInfo').textContent =
+    dev == null ? '' : dev === 0 ? t('sync.atMarks') : t('sync.fromMarks', { ms: Math.abs(dev), dir: t(dev > 0 ? 'sync.dirEarly' : 'sync.dirLate') });
   if (p.trim.start_ms != null && p.trim.end_ms != null) {
     setInput('#inStart', p.trim.start_ms);
     setInput('#inEnd', p.trim.end_ms);
