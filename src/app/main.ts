@@ -1,21 +1,24 @@
 import '../messages';
 import './messages';
 import { applyI18n, lang, setLang, t, type Lang } from '../i18n';
-import { addMarker, beatLock, changed, clampFades, deleteSelectedMarker, nudge, resetBarPhase, setIn, setOut, setTrim, shiftBarPhase } from './actions';
+import { beatLock, changed, clampFades, nudge, resetBarPhase, setIn, setOut, setTrim, shiftBarPhase } from './actions';
+import { frameStep, goStep, goSub, nextStep, setMarkForSub, setSnap, setSongMark, setVideoMark, updateFlow } from './flow';
 import { cancelRender, checkSupport, startRender } from './exporter';
 import { classify, exportProjectJson, handleDrop, importProjectJson, openAudio, openVideo, pickFile, renderRecent, type Picked } from './media';
 import { currentSongTime, currentVideoTime, P } from './player';
 import { beatMs, RATES, ready, S, trimS } from './state';
-import { draw, followPlayhead, initTimeline, resizeCanvases, V, viewFit, viewSong, viewTrim, zoomAt } from './timeline';
+import { draw, followPlayhead, initTimeline, resizeCanvases, V, viewFit, zoomAt } from './timeline';
 import { $, fmt } from './ui';
 import { layoutVideo, updateOverlay, updatePanels, updateSourceInfo } from './view';
 
 function tick() {
-  if (P.mode !== 'stop' || S.dirty) {
+  if (P.mode !== 'stop' || P.songRun || S.dirty) {
     S.dirty = false;
     followPlayhead();
-    $('#tVideo').textContent = fmt(currentVideoTime());
-    $('#tSong').textContent = fmt(currentSongTime());
+    const videoClock = S.step === 'sync' && S.sub === 'video';
+    $('#tLabel').textContent = t(videoClock ? 'tr.video' : 'tr.song');
+    $('#tNow').textContent = fmt(videoClock ? currentVideoTime() : currentSongTime());
+    updateNext();
     if (P.mode !== 'linked') updateOverlay(currentVideoTime());
     $('#driftInfo').textContent =
       P.mode === 'linked' && P.drift != null
@@ -24,6 +27,14 @@ function tick() {
     draw();
   }
   requestAnimationFrame(tick);
+}
+
+function updateNext() {
+  const b = $<HTMLButtonElement>('#btnNext');
+  const key = S.step === 'pick' ? 'next.sync' : S.step === 'sync' ? 'next.range' : S.step === 'range' ? 'next.export' : '';
+  b.classList.toggle('hidden', !key);
+  if (key) b.textContent = t(key);
+  b.disabled = !ready();
 }
 
 function helpOpen() {
@@ -62,23 +73,21 @@ function onKey(e: KeyboardEvent) {
   }
   if (!ready()) return;
   const tr = trimS();
+  const jump = (d: number) => (P.songOnly ? P.seekSong(currentSongTime() + d) : P.seek(currentVideoTime() + d));
   switch (e.code) {
     case 'Space': P.toggle(); break;
-    case 'ArrowLeft': P.seek(currentVideoTime() - (e.shiftKey ? 5 : 1)); break;
-    case 'ArrowRight': P.seek(currentVideoTime() + (e.shiftKey ? 5 : 1)); break;
-    case 'Comma': P.pause(); P.seek(currentVideoTime() - 1 / S.fps); break;
-    case 'Period': P.pause(); P.seek(currentVideoTime() + 1 / S.fps); break;
+    case 'ArrowLeft': jump(e.shiftKey ? -5 : -1); break;
+    case 'ArrowRight': jump(e.shiftKey ? 5 : 1); break;
+    case 'Comma': frameStep(-1); break;
+    case 'Period': frameStep(1); break;
     case 'KeyZ': nudge(e.shiftKey ? -50 : -10); break;
     case 'KeyX': nudge(e.shiftKey ? 50 : 10); break;
     case 'KeyC': nudge(-beatMs()); break;
     case 'KeyV': nudge(beatMs()); break;
     case 'KeyB': beatLock(); break;
-    case 'KeyM': addMarker(currentVideoTime()); break;
-    case 'Delete': case 'Backspace': deleteSelectedMarker(); break;
+    case 'KeyM': case 'Enter': setMarkForSub(); break;
     case 'KeyI': setIn(); break;
     case 'KeyO': setOut(); break;
-    case 'KeyL': $('#chkLoop').click(); break;
-    case 'KeyF': $('#chkFade').click(); break;
     case 'BracketLeft': P.setRate(RATES[Math.min(RATES.length - 1, RATES.indexOf(P.rate) + 1)]); break;
     case 'BracketRight': P.setRate(RATES[Math.max(0, RATES.indexOf(P.rate) - 1)]); break;
     case 'Home': if (tr) P.seek(tr.start); break;
@@ -153,21 +162,21 @@ function wire() {
     setLang(langSel.value as Lang);
     updatePanels();
     updateSourceInfo();
+    updateFlow();
     renderRecent();
     S.dirty = true;
   };
 
   $('#btnPlay').onclick = () => P.toggle();
   $<HTMLSelectElement>('#selRate').onchange = (e) => P.setRate(+(e.target as HTMLSelectElement).value);
-  $<HTMLInputElement>('#chkLoop').onchange = (e) => (S.loop = (e.target as HTMLInputElement).checked);
-  $<HTMLInputElement>('#chkFade').onchange = (e) => {
-    S.fadePreview = (e.target as HTMLInputElement).checked;
-    if (P.mode === 'linked') P.scheduleFade();
-    updateOverlay(currentVideoTime());
-  };
-  $<HTMLInputElement>('#volume').oninput = (e) => {
-    if (P.master) P.master.gain.value = +(e.target as HTMLInputElement).value;
-  };
+  document.querySelectorAll<HTMLButtonElement>('[data-step]').forEach((b) => (b.onclick = () => goStep(b.dataset.step as never)));
+  document.querySelectorAll<HTMLButtonElement>('[data-sub]').forEach((b) => (b.onclick = () => goSub(b.dataset.sub as never)));
+  $('#btnFramePrev').onclick = () => frameStep(-1);
+  $('#btnFrameNext').onclick = () => frameStep(1);
+  $('#btnMarkVideo').onclick = setVideoMark;
+  $('#btnMarkSong').onclick = setSongMark;
+  $<HTMLInputElement>('#chkSnap').onchange = (e) => setSnap((e.target as HTMLInputElement).checked);
+  $('#btnNext').onclick = nextStep;
 
   document.querySelectorAll<HTMLButtonElement>('[data-nudge]').forEach((b) => {
     b.onclick = () => {
@@ -180,19 +189,11 @@ function wire() {
     changed({ sync: true });
   });
   $('#btnLock').onclick = beatLock;
-  $('#btnMarker').onclick = $('#qMarker').onclick = () => ready() && addMarker(currentVideoTime());
-  $('#btnDelMarker').onclick = $('#qDelMarker').onclick = () => ready() && deleteSelectedMarker();
-  $('#qLock').onclick = beatLock;
   $('#btnBarPrev').onclick = () => shiftBarPhase(-1);
   $('#btnBarNext').onclick = () => shiftBarPhase(1);
   $('#btnBarAuto').onclick = resetBarPhase;
   $('#btnSetIn').onclick = () => ready() && setIn();
   $('#btnSetOut').onclick = () => ready() && setOut();
-  $('#btnZoomSong').onclick = viewSong;
-  $('#btnZoomFit').onclick = viewFit;
-  $('#btnZoomTrim').onclick = viewTrim;
-  $('#btnZoomIn').onclick = () => zoomAt(currentSongTime(), 0.7);
-  $('#btnZoomOut').onclick = () => zoomAt(currentSongTime(), 1.4);
 
   numInput('#inStart', (v) => setTrim(v, S.p!.trim.end_ms!));
   numInput('#inEnd', (v) => setTrim(S.p!.trim.start_ms!, v));
@@ -241,6 +242,7 @@ function wire() {
 applyI18n();
 updateSourceInfo();
 wire();
+goStep('pick');
 renderRecent();
 if (import.meta.env.PROD && 'serviceWorker' in navigator) {
   navigator.serviceWorker.register('sw.js').catch(() => {});

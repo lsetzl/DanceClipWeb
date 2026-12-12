@@ -1,5 +1,5 @@
 import { t } from '../i18n';
-import { addMarker, changed, removeMarker, selectMarker, setTrim } from './actions';
+import { changed, setTrim } from './actions';
 import { currentSongTime, P } from './player';
 import { barPhase, clamp, MIN_TRIM_MS, offsetS, PEAK_HZ, ready, S, SNAP_PX, trimS, videoPosMs } from './state';
 import { $, fmt } from './ui';
@@ -185,33 +185,27 @@ function fadeHandles(w: number) {
   };
 }
 
-// 目印のつまみは動画レーン下部(フェードの丸と重ならない高さ)に置く
-const markerKnobY = (L: Lanes) => L.VY + L.VH - 22;
-
-function drawMarkers(g: CanvasRenderingContext2D, w: number, L: Lanes) {
-  const snapped = TL.dragging?.snapIdx;
-  S.p!.markers.forEach((m, i) => {
-    const x = xvOf(m / 1000, w);
+// 同期の目印の組。動画の目印は動画レーン、曲の目印は曲レーンに描く
+function drawAnchors(g: CanvasRenderingContext2D, w: number, L: Lanes) {
+  const a = S.p!.anchor;
+  if (!a) return;
+  const hot = !!TL.dragging?.snapIdx;
+  const pin = (x: number, y0: number, y1: number, label: string, color: string) => {
     if (x < -8 || x > w + 8) return;
-    const hot = snapped === i;
-    const sel = m === S.selMarkerMs;
-    vline(g, x, L.SY, L.VY + L.VH - 12, hot ? '#ffffff' : COL.marker, hot || sel ? 2.5 : 1.5);
-    const y = markerKnobY(L);
-    const r = sel ? 9 : 7;
-    g.fillStyle = hot ? '#ffffff' : COL.marker;
+    vline(g, x, y0, y1, color, 2);
+    g.fillStyle = color;
     g.beginPath();
-    g.moveTo(x, y - r);
-    g.lineTo(x + r - 1, y);
-    g.lineTo(x, y + r);
-    g.lineTo(x - r + 1, y);
+    g.moveTo(x, y1 - 14);
+    g.lineTo(x + 7, y1 - 7);
+    g.lineTo(x, y1);
+    g.lineTo(x - 7, y1 - 7);
     g.closePath();
     g.fill();
-    if (sel) {
-      g.strokeStyle = '#ffffff';
-      g.lineWidth = 2;
-      g.stroke();
-    }
-  });
+    g.font = '11px system-ui, sans-serif';
+    g.fillText(label, Math.min(w - 60, x + 6), y0 + 12);
+  };
+  if (a.audio_ms != null) pin(xOf(a.audio_ms / 1000, w), L.SY, L.SY + L.SH, t('mark.songLabel'), '#ffb3ec');
+  if (a.video_ms != null) pin(xvOf(a.video_ms / 1000, w), L.VY, L.VY + L.VH - 12, t('mark.videoLabel'), hot ? '#ffffff' : COL.marker);
 }
 
 function drawMain() {
@@ -273,7 +267,7 @@ function drawMain() {
     g.restore();
   }
 
-  const fh = fadeHandles(w);
+  const fh = S.step === 'range' || S.step === 'export' ? fadeHandles(w) : null;
   if (fh) {
     g.fillStyle = COL.shade;
     if (fh.xs > 0) g.fillRect(0, L.SY, fh.xs, h - L.SY);
@@ -313,7 +307,7 @@ function drawMain() {
     }
   }
 
-  drawMarkers(g, w, L);
+  drawAnchors(g, w, L);
 
   g.fillStyle = COL.text;
   g.font = '11px system-ui, sans-serif';
@@ -381,14 +375,14 @@ export function draw() {
 }
 
 export function followPlayhead() {
-  if (P.mode !== 'linked' || TL.dragging) return;
+  if ((P.mode !== 'linked' && !P.songRun) || TL.dragging) return;
   const s = currentSongTime(), span = V.t1 - V.t0;
   // 再生中にユーザーが別の場所へスクロールしたときは引き戻さない
   if (s > V.t1 - span * 0.03 && s <= V.t1 + span * 0.05) viewSet(s - span * 0.1, s + span * 0.9);
 }
 
 // ---------- interaction ----------
-type HitKind = 'seek' | 'video' | 'start' | 'end' | 'fadeIn' | 'fadeOut' | 'marker';
+type HitKind = 'seek' | 'songSeek' | 'video' | 'start' | 'end' | 'fadeIn' | 'fadeOut';
 
 interface Drag {
   src: 'main' | 'pan' | 'overview' | 'scroll' | 'pinch';
@@ -433,66 +427,54 @@ function dragResync(d: Drag) {
   }
 }
 
+// 段階ごとに掴めるものを変える。② は同期だけ、③ はトリムとフェードだけ
 function mainHit(p: Pos): HitKind {
+  if (S.step === 'sync' && S.sub === 'song') return 'songSeek';
   const L = lanes(p.h);
   if (p.y < L.VY) return 'seek';
   const k = tolScale;
-  const fh = fadeHandles(p.w);
-  if (fh) {
-    if (p.y < L.VY + 16 * k) {
-      if (Math.abs(p.x - fh.xfi) <= 7 * k) return 'fadeIn';
-      if (Math.abs(p.x - fh.xfo) <= 7 * k) return 'fadeOut';
+  if (S.step === 'range') {
+    const fh = fadeHandles(p.w);
+    if (fh) {
+      if (p.y < L.VY + 16 * k) {
+        if (Math.abs(p.x - fh.xfi) <= 7 * k) return 'fadeIn';
+        if (Math.abs(p.x - fh.xfo) <= 7 * k) return 'fadeOut';
+      }
+      if (Math.abs(p.x - fh.xs) <= 6 * k) return 'start';
+      if (Math.abs(p.x - fh.xe) <= 6 * k) return 'end';
     }
-    if (Math.abs(p.x - fh.xs) <= 6 * k) return 'start';
-    if (Math.abs(p.x - fh.xe) <= 6 * k) return 'end';
+    return 'seek';
   }
-  if (markerAt(p, 9 * k) >= 0) return 'marker';
-  const tv = tvOf(p.x, p.w);
-  return tv >= 0 && tv <= S.vDur ? 'video' : 'seek';
+  if (S.step === 'sync' && S.sub === 'check') {
+    const tv = tvOf(p.x, p.w);
+    return tv >= 0 && tv <= S.vDur ? 'video' : 'seek';
+  }
+  return 'seek';
 }
 
-// つまみ付近なら index を返す。lineOnly のときは動画レーン内の線の近くでも当たりにする
-function markerAt(p: Pos, yTol: number, lineOnly = false) {
-  const L = lanes(p.h);
-  const ky = markerKnobY(L);
-  let best = -1, bestDx = 7 * tolScale;
-  S.p!.markers.forEach((m, i) => {
-    const dx = Math.abs(p.x - xvOf(m / 1000, p.w));
-    const inY = lineOnly ? p.y >= L.SY && p.y <= L.VY + L.VH : Math.abs(p.y - ky) <= yTol;
-    if (inY && dx < bestDx) {
-      best = i;
-      bestDx = dx;
-    }
-  });
+// 動画の目印が拍線の SNAP_PX 以内に来たら、その拍にぴったり合う video_ref を返す
+function snapToBeat(vref: number, w: number) {
+  const m = S.p!.anchor?.video_ms;
+  const beats = S.beats;
+  if (!S.snap || m == null || !beats || !beats.length) return null;
+  const pxPerS = w / (V.t1 - V.t0);
+  const sPos = m / 1000 - (vref - S.p!.audio_ref_ms) / 1000;
+  let lo = 0, hi = beats.length - 1;
+  while (hi - lo > 1) {
+    const mid = (lo + hi) >> 1;
+    if (beats[mid] < sPos) lo = mid;
+    else hi = mid;
+  }
+  let best: { px: number; idx: number; vref: number } | null = null;
+  for (const b of [beats[lo], beats[hi]]) {
+    const px = Math.abs(b - sPos) * pxPerS;
+    if (px <= SNAP_PX * tolScale && (!best || px < best.px)) best = { px, idx: 1, vref: Math.round(S.p!.audio_ref_ms + (m / 1000 - b) * 1000) };
+  }
   return best;
 }
 
-// 目印のどれかが拍線の SNAP_PX 以内に来たら、その拍にぴったり合う video_ref を返す
-function snapToBeat(vref: number, w: number) {
-  const ms = S.p!.markers;
-  const beats = S.beats;
-  if (!ms.length || !beats || !beats.length) return null;
-  const pxPerS = w / (V.t1 - V.t0);
-  const off = (vref - S.p!.audio_ref_ms) / 1000;
-  let best: { px: number; idx: number; vref: number } | null = null;
-  ms.forEach((m, i) => {
-    const sPos = m / 1000 - off;
-    let lo = 0, hi = beats.length - 1;
-    while (hi - lo > 1) {
-      const mid = (lo + hi) >> 1;
-      if (beats[mid] < sPos) lo = mid;
-      else hi = mid;
-    }
-    for (const b of [beats[lo], beats[hi]]) {
-      const px = Math.abs(b - sPos) * pxPerS;
-      if (px <= SNAP_PX * tolScale && (!best || px < best.px)) best = { px, idx: i, vref: Math.round(S.p!.audio_ref_ms + (m / 1000 - b) * 1000) };
-    }
-  });
-  return best as { px: number; idx: number; vref: number } | null;
-}
-
 const HIT_CURSOR: Record<HitKind, string> = {
-  marker: 'ew-resize', video: 'grab', seek: 'crosshair', start: 'ew-resize', end: 'ew-resize', fadeIn: 'ew-resize', fadeOut: 'ew-resize',
+  songSeek: 'crosshair', video: 'grab', seek: 'crosshair', start: 'ew-resize', end: 'ew-resize', fadeIn: 'ew-resize', fadeOut: 'ew-resize',
 };
 
 function pinchState() {
@@ -502,8 +484,6 @@ function pinchState() {
   const mid = (ps[0].x + ps[1].x) / 2 - r.left;
   return { d: Math.max(20, Math.abs(ps[0].x - ps[1].x)), mid, w: r.width };
 }
-
-let lastTap = { time: 0, x: 0, y: 0 };
 
 function capture(el: HTMLElement, id: number) {
   try {
@@ -540,19 +520,12 @@ function bindMain() {
     }
     if (e.button !== 0) return;
     const p = canvasPos(e, '#cvMain');
-    if (e.pointerType !== 'mouse') {
-      const now = performance.now();
-      const dbl = now - lastTap.time < 350 && Math.hypot(e.clientX - lastTap.x, e.clientY - lastTap.y) < 30;
-      lastTap = { time: dbl ? 0 : now, x: e.clientX, y: e.clientY };
-      if (dbl && tryAddMarker(p)) return;
-    }
     const kind = mainHit(p);
     TL.dragging = {
       src: 'main', kind, lastX: p.x, acc: 0, vref0: S.p!.video_ref_ms,
-      markerIdx: kind === 'marker' ? markerAt(p, 9 * tolScale) : -1, pointerId: e.pointerId,
+      markerIdx: -1, pointerId: e.pointerId,
     };
     if (kind === 'video') c.style.cursor = 'grabbing';
-    if (kind === 'marker') selectMarker(TL.dragging.markerIdx);
     mainMove(e);
   });
   c.addEventListener('pointermove', (e) => {
@@ -588,15 +561,7 @@ function bindMain() {
   };
   c.addEventListener('pointerup', up);
   c.addEventListener('pointercancel', up);
-  c.addEventListener('dblclick', (e) => {
-    if (ready()) tryAddMarker(canvasPos(e, '#cvMain'));
-  });
-  c.addEventListener('contextmenu', (e) => {
-    e.preventDefault();
-    if (!ready()) return;
-    const i = markerAt(canvasPos(e, '#cvMain'), 0, true);
-    if (i >= 0) removeMarker(i);
-  });
+  c.addEventListener('contextmenu', (e) => e.preventDefault());
   c.addEventListener(
     'wheel',
     (e) => {
@@ -615,13 +580,6 @@ function bindMain() {
   );
 }
 
-function tryAddMarker(p: Pos) {
-  const L = lanes(p.h);
-  if (p.y < L.VY || mainHit(p) !== 'video') return false;
-  addMarker(tvOf(p.x, p.w));
-  return true;
-}
-
 function endDrag() {
   const d = TL.dragging;
   if (!d) return;
@@ -629,12 +587,6 @@ function endDrag() {
   $('#cvMain').style.cursor = '';
   $('#tlThumb').classList.remove('drag');
   if (d.kind === 'video' && d.moved) changed({ sync: true });
-  if (d.kind === 'marker') {
-    const moved = S.p!.markers[d.markerIdx];
-    S.p!.markers.sort((a, b) => a - b);
-    if (moved != null) S.selMarkerMs = moved;
-    changed();
-  }
   setTimeout(() => showDragInfo(''), 1200);
 }
 
@@ -649,6 +601,9 @@ function mainMove(e: PointerEvent) {
   switch (d.kind) {
     case 'seek':
       P.seek(tv);
+      break;
+    case 'songSeek':
+      P.seekSong(tOf(p.x, p.w));
       break;
     case 'start':
       setTrim(clamp(Math.round(tv * 1000), 0, pr.trim.end_ms! - MIN_TRIM_MS), pr.trim.end_ms!, { silent: true });
@@ -687,15 +642,6 @@ function mainMove(e: PointerEvent) {
       showDragInfo(offsetLabel(pr.video_ref_ms - d.vref0) + (snap ? '  ' + t('drag.snapped') : ''));
       break;
     }
-    case 'marker': {
-      if (d.markerIdx < 0) break;
-      const ms = Math.round(clamp(tv, 0, S.vDur) * 1000);
-      pr.markers[d.markerIdx] = ms;
-      S.selMarkerMs = ms;
-      changed();
-      showDragInfo(t('drag.marker', { t: fmt(ms / 1000) }));
-      break;
-    }
   }
 }
 
@@ -704,7 +650,9 @@ function bindOverview() {
   const c = $<HTMLCanvasElement>('#cvOverview');
   const seek = (e: PointerEvent) => {
     const p = canvasPos(e, '#cvOverview');
-    P.seek(clamp(p.x / p.w, 0, 1) * S.aDur + offsetS());
+    const sPos = clamp(p.x / p.w, 0, 1) * S.aDur;
+    if (P.songOnly) P.seekSong(sPos);
+    else P.seek(sPos + offsetS());
   };
   c.addEventListener('pointerdown', (e) => {
     if (!ready() || e.button !== 0) return;

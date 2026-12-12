@@ -24,12 +24,51 @@ export const P = {
   resyncCount: 0,
   frameHandle: null as number | null,
   rate: 1,
+  // 曲だけの再生(曲の目印を探すとき)。動画の範囲外でも曲を聴ける
+  songOnly: false,
+  songPos: 0,
+  songRun: null as { ctx0: number; pos0: number } | null,
+
+  songNow() {
+    if (!this.songRun || !this.ctx) return this.songPos;
+    const heard = this.ctx.currentTime - (this.ctx.outputLatency || this.ctx.baseLatency || 0);
+    return Math.max(this.songRun.pos0, this.songRun.pos0 + (heard - this.songRun.ctx0) * this.rate);
+  },
+
+  async playSong() {
+    if (!S.buffer) return;
+    this.ensureCtx();
+    await this.ctx!.resume();
+    this.fader!.gain.cancelScheduledValues(0);
+    this.fader!.gain.value = 1;
+    const when = this.ctx!.currentTime + 0.03;
+    this.startSourceAt(when, this.songPos);
+    this.songRun = { ctx0: when, pos0: this.songPos };
+    updateTransport();
+  },
+
+  stopSong() {
+    if (this.songRun) this.songPos = Math.min(S.aDur, this.songNow());
+    this.songRun = null;
+    this.stopSource();
+    this.map = null;
+    updateTransport();
+  },
+
+  seekSong(s: number) {
+    const playing = !!this.songRun;
+    if (playing) this.stopSong();
+    this.songPos = clamp(s, 0, S.aDur);
+    if (playing) this.playSong();
+    ensureVisible(this.songPos);
+    S.dirty = true;
+  },
 
   ensureCtx(): AudioContext {
     if (!this.ctx) {
       this.ctx = new AudioContext({ latencyHint: 'interactive' });
       this.master = this.ctx.createGain();
-      this.master.gain.value = +$<HTMLInputElement>('#volume').value;
+      this.master.gain.value = 1;
       this.master.connect(this.ctx.destination);
       this.fader = this.ctx.createGain();
       this.fader.connect(this.master);
@@ -194,6 +233,7 @@ export const P = {
   },
 
   pause() {
+    if (this.songRun) this.stopSong();
     this.mode = 'stop';
     video.pause();
     this.stopSource();
@@ -203,6 +243,11 @@ export const P = {
   },
 
   toggle() {
+    if (this.songOnly) {
+      if (this.songRun) this.stopSong();
+      else this.playSong();
+      return;
+    }
     if (this.mode === 'stop') this.play();
     else this.pause();
   },
@@ -242,4 +287,4 @@ video.addEventListener('ended', () => {
 });
 
 export const currentVideoTime = () => video.currentTime || 0;
-export const currentSongTime = () => currentVideoTime() - offsetS();
+export const currentSongTime = () => (P.songOnly ? P.songNow() : currentVideoTime() - offsetS());

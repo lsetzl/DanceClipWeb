@@ -1,6 +1,7 @@
 import { ALL_FORMATS, BlobSource, Input } from 'mediabunny';
 import { analyzeAudio, analyzeMotion } from '../analysis/client';
 import { estimateBarPhase } from '../dsp/bars';
+import { afterLoad } from './flow';
 import { t } from '../i18n';
 import { changed, normalizeTrim, scheduleLocalBpm } from './actions';
 import { P, video } from './player';
@@ -121,6 +122,8 @@ async function loadVideo(file: File, handle: FileSystemFileHandle | null, { keep
       const prev = S.p;
       S.p = newProject(file.name, prev ? prev.audio : '');
       if (prev?.audio) S.p.audio_ref_ms = prev.audio_ref_ms;
+      // 曲が同じなら曲の目印は使い回せる
+      if (prev?.anchor?.audio_ms != null) S.p.anchor = { video_ms: null, audio_ms: prev.anchor.audio_ms };
     }
     S.p.video = file.name;
     normalizeTrim();
@@ -152,7 +155,10 @@ async function loadAudio(file: File, handle: FileSystemFileHandle | null, { keep
     S.bpm = null;
     S.localBpm = null;
     if (!S.p) S.p = newProject('', file.name);
-    if (!keepProject) S.p.audio_ref_ms = 0;
+    if (!keepProject) {
+      S.p.audio_ref_ms = 0;
+      S.p.anchor = { video_ms: S.p.anchor?.video_ms ?? null, audio_ms: null };
+    }
     S.p.audio = file.name;
     updateSourceInfo();
     loadAudioSignals(file);
@@ -236,6 +242,7 @@ async function applyProject(p: Project, v: Picked, a: Picked | null) {
   viewFit();
   P.seek(p.trim.start_ms != null ? p.trim.start_ms / 1000 : 0);
   changed();
+  afterLoad({ resumed: true });
 }
 
 // 保存済みの曲を探す: 今読み込んでいる曲 → 保存したハンドル → ユーザーに選んでもらう
@@ -269,8 +276,9 @@ export async function openVideo(v: Picked | null) {
       if (ans === 'open') return await openSaved(saved, v);
     }
     await loadVideo(v.file, v.handle);
-    hideWelcome();
+    if (S.audioFile) hideWelcome();
     changed();
+    afterLoad();
   } catch (e) {
     toast(errMsg(e), 'error');
   }
@@ -280,10 +288,9 @@ export async function openAudio(a: Picked | null) {
   if (!a) return;
   try {
     await loadAudio(a.file, a.handle);
-    viewFit();
-    hideWelcome();
+    if (S.videoFile) hideWelcome();
     changed();
-    if (S.videoFile) toast(t('hint.afterAudio'), '', 8000);
+    afterLoad();
   } catch (e) {
     toast(errMsg(e), 'error');
   }

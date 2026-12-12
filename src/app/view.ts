@@ -13,7 +13,7 @@ export function updateOverlay(tv: number) {
 }
 
 export function updateTransport() {
-  $('#btnPlay').textContent = P.mode === 'linked' ? '❚❚' : '▶';
+  $('#btnPlay').textContent = P.mode === 'linked' || P.songRun ? '❚❚' : '▶';
 }
 
 // 回転の選択肢と同じく、ffmpeg の表記(反時計回り)の角度
@@ -68,9 +68,6 @@ export function updatePanels() {
   if (!p) return;
   const pos = videoPosMs();
   setInput('#inOffset', pos);
-  $('#offsetDesc').textContent = pos >= 0 ? t('sync.videoStartsAt', { t: fmt(pos / 1000) }) : t('sync.songStartsAt', { t: fmt(-pos / 1000) });
-  const bpm = S.localBpm || S.bpm;
-  $('#bpmInfo').textContent = bpm ? t('sync.bpm', { bpm: bpm.toFixed(1), ms: beatMs() }) : t('sync.bpmPending');
   if (p.trim.start_ms != null && p.trim.end_ms != null) {
     setInput('#inStart', p.trim.start_ms);
     setInput('#inEnd', p.trim.end_ms);
@@ -81,6 +78,7 @@ export function updatePanels() {
   setInput('#inFadeIn', p.fade.in_ms);
   setInput('#inFadeOut', p.fade.out_ms);
   $<HTMLSelectElement>('#selRotation').value = p.rotation == null ? 'auto' : String(p.rotation);
+  $('#rotBox').classList.toggle('hidden', !S.vInfo?.rotation && p.rotation == null);
   $('#rotInfo').textContent = p.rotation == null ? t('rot.keepTag', { deg: tagCcw() }) : t('rot.override');
   S.dirty = true;
 }
@@ -98,6 +96,4 @@ export function updateSourceInfo() {
     $('#audioName').textContent = S.audioFile.name;
     $('#audioInfo').textContent = `${S.buffer.numberOfChannels}ch ${fmt(S.aDur)}`;
   }
-  $('#tVideoDur').textContent = S.vDur ? '/ ' + fmt(S.vDur) : '';
-  $('#tSongDur').textContent = S.aDur ? '/ ' + fmt(S.aDur) : '';
 }

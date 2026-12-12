@@ -23,27 +23,24 @@
 <body>
 <header id="topbar">
   <div class="brand">DanceClip</div>
-  <div class="src">
-    <button id="btnPickVideo" data-i18n="top.video"></button>
-    <div class="srcText"><div class="srcName" id="videoName"></div><div class="srcInfo" id="videoInfo"></div></div>
-  </div>
-  <div class="src">
-    <button id="btnPickAudio" data-i18n="top.audio"></button>
-    <div class="srcText"><div class="srcName" id="audioName"></div><div class="srcInfo" id="audioInfo"></div></div>
-  </div>
-  <div class="spacer"></div>
+  <nav class="stepper">
+    <button data-step="pick" data-i18n="step.pick"></button>
+    <button data-step="sync" data-i18n="step.sync"></button>
+    <button data-step="range" data-i18n="step.range"></button>
+    <button data-step="export" data-i18n="step.export"></button>
+  </nav>
   <div class="saveState" id="saveState"></div>
-  <button id="btnMore" aria-label="Menu">⋯</button>
-  <div id="topTools">
-    <div class="dropdown">
+  <div class="moreWrap">
+    <button id="btnMore" aria-label="Menu">⋯</button>
+    <div id="topTools">
       <button id="btnRecent" data-i18n="top.recent"></button>
       <div class="menu" id="recentMenu"></div>
+      <button id="btnImport" data-i18n="top.import" data-i18n-title="top.importTitle"></button>
+      <button id="btnExportJson" data-i18n="top.exportJson" data-i18n-title="top.exportJsonTitle"></button>
+      <select id="lang" aria-label="Language"><option value="ja">日本語</option><option value="en">English</option></select>
+      <button id="btnHelp" data-i18n="top.helpLabel"></button>
+      <div class="menuLinks"><a href="https://github.com/lsetzl/DanceClipWeb/issues" target="_blank" rel="noopener" data-i18n="footer.report"></a> · <a href="https://github.com/lsetzl/DanceClipWeb" target="_blank" rel="noopener">GitHub</a> · <a href="THIRD_PARTY_LICENSES.txt" target="_blank" data-i18n="footer.licenses"></a></div>
     </div>
-    <button id="btnImport" data-i18n="top.import" data-i18n-title="top.importTitle"></button>
-    <button id="btnExportJson" data-i18n="top.exportJson" data-i18n-title="top.exportJsonTitle"></button>
-    <select id="lang" aria-label="Language"><option value="ja">日本語</option><option value="en">English</option></select>
-    <button id="btnHelp" data-i18n-title="top.help">?</button>
-    <div class="menuLinks"><a href="https://github.com/lsetzl/DanceClipWeb/issues" target="_blank" rel="noopener" data-i18n="footer.report"></a> · <a href="https://github.com/lsetzl/DanceClipWeb" target="_blank" rel="noopener">GitHub</a> · <a href="THIRD_PARTY_LICENSES.txt" target="_blank" data-i18n="footer.licenses"></a></div>
   </div>
 </header>
 
@@ -63,8 +60,6 @@
           <li data-i18n="guide.step1"></li>
           <li data-i18n="guide.step2"></li>
           <li data-i18n="guide.step3"></li>
-          <li data-i18n="guide.step4"></li>
-          <li data-i18n="guide.step5"></li>
         </ol>
         <div class="row center">
           <button id="welcomeVideo" class="accent" data-i18n="welcome.pickVideo"></button>
@@ -84,78 +79,86 @@
         <option value="0.5">0.5x</option>
         <option value="0.25">0.25x</option>
       </select>
-      <div class="times">
-        <div><span class="lbl" data-i18n="tr.video"></span><span id="tVideo" class="mono">0:00.000</span><span class="dim mono" id="tVideoDur"></span></div>
-        <div><span class="lbl" data-i18n="tr.song"></span><span id="tSong" class="mono">0:00.000</span><span class="dim mono" id="tSongDur"></span></div>
-      </div>
-      <label class="toggle" data-i18n-title="tr.loopTitle"><input type="checkbox" id="chkLoop"><span data-i18n="tr.loop"></span></label>
-      <label class="toggle" data-i18n-title="tr.fadeTitle"><input type="checkbox" id="chkFade" checked><span data-i18n="tr.fade"></span></label>
+      <div class="times"><span class="lbl" id="tLabel"></span><span id="tNow" class="mono">0:00.000</span></div>
       <div class="spacer"></div>
       <span class="dim mono" id="driftInfo" data-i18n-title="tr.driftTitle"></span>
-      <label class="vol"><span data-i18n="tr.volume"></span><input type="range" id="volume" min="0" max="1" step="0.01" value="0.8"></label>
     </div>
   </section>
 
   <aside id="side">
-    <div class="panel">
-      <h2><span data-i18n="sync.title"></span> <span class="dim small" data-i18n="sync.hint"></span></h2>
-      <div class="row">
-        <div class="offsetBig"><input type="number" id="inOffset" step="10" class="mono" data-i18n-title="sync.offsetTitle"><span class="unit">ms</span></div>
+    <div class="guide" id="guide"></div>
+
+    <div class="pane" data-pane="pick">
+      <div class="src">
+        <button id="btnPickVideo" data-i18n="top.video"></button>
+        <div class="srcText"><div class="srcName" id="videoName"></div><div class="srcInfo" id="videoInfo"></div></div>
       </div>
-      <div class="dim small" id="offsetDesc"></div>
-      <div class="row btnrow">
-        <button data-nudge="-beat" title="C" data-i18n="sync.minusBeat"></button>
-        <button data-nudge="-50" title="Shift+Z">−50ms</button>
-        <button data-nudge="-10" title="Z">−10ms</button>
-        <button data-nudge="10" title="X">+10ms</button>
-        <button data-nudge="50" title="Shift+X">+50ms</button>
-        <button data-nudge="beat" title="V" data-i18n="sync.plusBeat"></button>
-      </div>
-      <div class="row syncBtns">
-        <button id="btnLock" data-i18n="sync.lock" data-i18n-title="sync.lockTitle"></button>
-        <button id="btnMarker" data-i18n="sync.marker" data-i18n-title="sync.markerTitle"></button>
-        <button id="btnDelMarker" data-i18n="sync.delMarker" data-i18n-title="sync.delMarkerTitle"></button>
-      </div>
-      <div class="dim small" id="bpmInfo"></div>
-      <div class="row barRow">
-        <span data-i18n="bar.label"></span>
-        <button id="btnBarPrev" data-i18n-title="bar.prevTitle">◀</button>
-        <button id="btnBarNext" data-i18n-title="bar.nextTitle">▶</button>
-        <span class="dim small" id="barInfo"></span>
-        <button id="btnBarAuto" class="linkish hidden" data-i18n="bar.reset"></button>
+      <div class="src">
+        <button id="btnPickAudio" data-i18n="top.audio"></button>
+        <div class="srcText"><div class="srcName" id="audioName"></div><div class="srcInfo" id="audioInfo"></div></div>
       </div>
     </div>
 
-    <div class="panel">
-      <h2><span data-i18n="trim.title"></span> <span class="dim small" id="trimDur"></span></h2>
-      <div class="grid2">
-        <label><span data-i18n="trim.start"></span><input type="number" id="inStart" step="100"></label>
-        <label><span data-i18n="trim.end"></span><input type="number" id="inEnd" step="100"></label>
+    <div class="pane" data-pane="sync">
+      <div class="subtabs">
+        <button data-sub="video" data-i18n="sub.video"></button>
+        <button data-sub="song" data-i18n="sub.song"></button>
+        <button data-sub="check" data-i18n="sub.check"></button>
+      </div>
+      <div class="when" data-when="video">
+        <div class="row frames">
+          <button id="btnFramePrev" data-i18n="mark.framePrev"></button>
+          <button id="btnFrameNext" data-i18n="mark.frameNext"></button>
+        </div>
+        <button id="btnMarkVideo" class="accent wide" data-i18n="mark.setVideo"></button>
+      </div>
+      <div class="when" data-when="song">
+        <button id="btnMarkSong" class="accent wide" data-i18n="mark.setSong"></button>
+      </div>
+      <div class="when" data-when="check">
+        <div class="fine">
+          <button data-nudge="-beat" title="C" data-i18n="sync.minusBeat"></button>
+          <button data-nudge="-10" title="Z">−10ms</button>
+          <button data-nudge="10" title="X">+10ms</button>
+          <button data-nudge="beat" title="V" data-i18n="sync.plusBeat"></button>
+        </div>
+        <button id="btnLock" class="wide" data-i18n="sync.lock" data-i18n-title="sync.lockTitle"></button>
+      </div>
+      <label class="toggle snapToggle"><input type="checkbox" id="chkSnap"><span data-i18n="mark.snap"></span></label>
+      <div class="dim small" id="markInfo"></div>
+      <details class="more">
+        <summary data-i18n="more.details"></summary>
+        <label class="field"><span data-i18n="sync.offsetLabel"></span><input type="number" id="inOffset" step="10" class="mono"></label>
+        <div class="row barRow">
+          <span data-i18n="bar.label"></span>
+          <button id="btnBarPrev" data-i18n-title="bar.prevTitle">◀</button>
+          <button id="btnBarNext" data-i18n-title="bar.nextTitle">▶</button>
+          <span class="dim small" id="barInfo"></span>
+          <button id="btnBarAuto" class="linkish hidden" data-i18n="bar.reset"></button>
+        </div>
+      </details>
+    </div>
+
+    <div class="pane" data-pane="range">
+      <div class="row two">
         <button id="btnSetIn" data-i18n="trim.setIn" title="I"></button>
         <button id="btnSetOut" data-i18n="trim.setOut" title="O"></button>
-        <label><span data-i18n="trim.fadeIn"></span><input type="number" id="inFadeIn" step="100" min="0"></label>
-        <label><span data-i18n="trim.fadeOut"></span><input type="number" id="inFadeOut" step="100" min="0"></label>
       </div>
+      <div class="dim small" id="trimDur"></div>
+      <details class="more">
+        <summary data-i18n="more.details"></summary>
+        <div class="grid2">
+          <label><span data-i18n="trim.start"></span><input type="number" id="inStart" step="100"></label>
+          <label><span data-i18n="trim.end"></span><input type="number" id="inEnd" step="100"></label>
+          <label><span data-i18n="trim.fadeIn"></span><input type="number" id="inFadeIn" step="100" min="0"></label>
+          <label><span data-i18n="trim.fadeOut"></span><input type="number" id="inFadeOut" step="100" min="0"></label>
+        </div>
+      </details>
     </div>
 
-    <div class="panel">
-      <h2 data-i18n="rot.title"></h2>
-      <select id="selRotation">
-        <option value="auto" data-i18n="rot.auto"></option>
-        <option value="0" data-i18n="rot.zero"></option>
-        <option value="90">90°</option>
-        <option value="180">180°</option>
-        <option value="270">270°</option>
-      </select>
-      <div class="dim small" id="rotInfo"></div>
-    </div>
-
-    <div class="panel">
-      <h2 data-i18n="export.title"></h2>
+    <div class="pane" data-pane="export">
       <div class="dim small" data-i18n="export.format"></div>
-      <div class="row">
-        <button id="btnRender" class="accent" data-i18n="export.button" data-i18n-title="export.buttonTitle"></button>
-      </div>
+      <button id="btnRender" class="accent wide" data-i18n="export.button" data-i18n-title="export.buttonTitle"></button>
       <div id="renderBox" class="hidden">
         <div class="progress"><div id="renderBar"></div></div>
         <div class="row small"><span id="renderText" class="mono"></span><div class="spacer"></div><button id="btnRenderCancel" data-i18n="btn.cancel"></button></div>
@@ -165,33 +168,28 @@
         <div class="small" id="renderDoneText"></div>
         <a id="btnDownload" class="button hidden" data-i18n="export.download"></a>
       </div>
+      <details class="more" id="rotBox">
+        <summary data-i18n="rot.title"></summary>
+        <select id="selRotation">
+          <option value="auto" data-i18n="rot.auto"></option>
+          <option value="0" data-i18n="rot.zero"></option>
+          <option value="90">90°</option>
+          <option value="180">180°</option>
+          <option value="270">270°</option>
+        </select>
+        <div class="dim small" id="rotInfo"></div>
+      </details>
     </div>
+
+    <button id="btnNext" class="next wide"></button>
   </aside>
 </main>
 
 <section id="timelines">
-  <div class="tlHead">
-    <span class="dim small tlHint" data-i18n="tl.hint"></span>
-    <div class="spacer"></div>
-    <span class="mono small" id="dragInfo"></span>
-    <button id="btnZoomSong" data-i18n="tl.song" data-i18n-title="tl.songTitle"></button>
-    <button id="btnZoomFit" data-i18n="tl.video" data-i18n-title="tl.videoTitle"></button>
-    <button id="btnZoomTrim" data-i18n="tl.trim" data-i18n-title="tl.trimTitle"></button>
-    <button id="btnZoomIn" title="=">＋</button>
-    <button id="btnZoomOut" title="-">−</button>
-  </div>
+  <div id="dragInfo" class="mono small"></div>
   <canvas id="cvOverview"></canvas>
   <canvas id="cvMain"></canvas>
   <div id="tlScroll"><div id="tlThumb"></div></div>
-  <div id="quickBar">
-    <button data-nudge="-beat" data-i18n="sync.minusBeat"></button>
-    <button data-nudge="-10">−10ms</button>
-    <button data-nudge="10">+10ms</button>
-    <button data-nudge="beat" data-i18n="sync.plusBeat"></button>
-    <button id="qLock" data-i18n="sync.lock"></button>
-    <button id="qMarker" data-i18n="sync.marker"></button>
-    <button id="qDelMarker" data-i18n="sync.delMarker"></button>
-  </div>
 </section>
 
 <footer id="statusbar">
@@ -218,8 +216,6 @@
       <li data-i18n="guide.step1"></li>
       <li data-i18n="guide.step2"></li>
       <li data-i18n="guide.step3"></li>
-      <li data-i18n="guide.step4"></li>
-      <li data-i18n="guide.step5"></li>
     </ol>
     <p class="dim small" data-i18n="guide.notes"></p>
     <h2 data-i18n="help.title"></h2>
@@ -231,12 +227,8 @@
       <tr><td>C / V</td><td data-i18n="help.cv"></td></tr>
       <tr><td>B</td><td data-i18n="help.b"></td></tr>
       <tr><td>M</td><td data-i18n="help.m"></td></tr>
-      <tr><td>Delete</td><td data-i18n="help.del"></td></tr>
       <tr><td>I / O</td><td data-i18n="help.io"></td></tr>
-      <tr><td>L</td><td data-i18n="help.l"></td></tr>
-      <tr><td>F</td><td data-i18n="help.f"></td></tr>
       <tr><td>[ / ]</td><td data-i18n="help.rate"></td></tr>
-      <tr><td>= / − / 0</td><td data-i18n="help.zoom"></td></tr>
       <tr><td>Home / End</td><td data-i18n="help.homeEnd"></td></tr>
       <tr><td>Ctrl+O / Ctrl+S</td><td data-i18n="help.json"></td></tr>
       <tr><td>Ctrl+E</td><td data-i18n="help.export"></td></tr>

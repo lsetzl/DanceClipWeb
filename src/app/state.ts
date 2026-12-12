@@ -1,3 +1,6 @@
+export type Step = 'pick' | 'sync' | 'range' | 'export';
+export type Sub = 'video' | 'song' | 'check';
+
 export const MIN_TRIM_MS = 500;
 export const DRIFT_LIMIT_S = 0.035;
 export const PEAK_HZ = 500;
@@ -20,6 +23,8 @@ export interface Project {
   markers: number[];
   // 拍 i は (i - bar_phase) % 4 === 0 のとき小節の頭。null なら自動で推定した値を使う
   bar_phase?: number | null;
+  // 同期の目印の組。両方そろうと video_ref_ms / audio_ref_ms にこの値が入る
+  anchor?: { video_ms: number | null; audio_ms: number | null };
 }
 
 export interface TrimmedProject extends Project {
@@ -59,7 +64,9 @@ export const S = {
   loop: false,
   fadePreview: true,
   rendering: false,
-  selMarkerMs: null as number | null,
+  step: 'pick' as Step,
+  sub: 'video' as Sub,
+  snap: true,
   dirty: true,
 };
 
@@ -102,6 +109,7 @@ export function newProject(video = '', audio = ''): Project {
     rotation: null,
     output: null,
     markers: [],
+    anchor: { video_ms: null, audio_ms: null },
   };
 }
 
@@ -118,6 +126,7 @@ export function normalizeProject(raw: Partial<Project>): Project {
     trim: { ...base.trim, ...(raw.trim ?? {}) },
     fade: { ...base.fade, ...(raw.fade ?? {}) },
     markers: Array.isArray(raw.markers) ? raw.markers.slice() : [],
+    anchor: { video_ms: raw.anchor?.video_ms ?? null, audio_ms: raw.anchor?.audio_ms ?? null },
     output: null,
   };
 }
