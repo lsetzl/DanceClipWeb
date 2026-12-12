@@ -32,6 +32,7 @@ const COL = {
   beatSong: 'rgba(255,194,79,0.85)', beatVideo: 'rgba(255,194,79,0.35)', outside: '#08090c',
   barSong: '#ffe6a8', barVideo: 'rgba(255,214,130,0.7)',
 };
+const BEAT_MIN_PX = 12;
 const LAYOUT = { ruler: 18, song: 96, gap: 3 };
 const lanes = (h: number) => {
   const SY = LAYOUT.ruler, SH = Math.min(LAYOUT.song, Math.round((h - LAYOUT.ruler) * 0.42)), VY = SY + SH + LAYOUT.gap;
@@ -241,16 +242,17 @@ function drawMain() {
   if (beats && beats.length > 1) {
     const spacing = ((beats[1] - beats[0]) / (V.t1 - V.t0)) * w;
     const phase = barPhase();
-    // 縮小して拍線が詰まったら、小節線だけ描く
+    // 拍線は間隔が開くまで描かず、小節線も詰まっているほど細くする
+    const barW = clamp(spacing / 16, 1.2, 2.2);
     if (spacing * 4 >= 4) {
       beats.forEach((b, i) => {
         const bar = (((i - phase) % 4) + 4) % 4 === 0;
-        if (!bar && spacing < 3) return;
+        if (!bar && spacing < BEAT_MIN_PX) return;
         const bx = x(b);
         if (bx < 0 || bx > w) return;
         if (bar) {
-          vline(g, bx, L.R - 6, L.SY + L.SH, COL.barSong, 2.5);
-          vline(g, bx, L.VY, L.VY + L.VH - 12, COL.barVideo, 2);
+          vline(g, bx, L.R - 6, L.SY + L.SH, COL.barSong, barW);
+          vline(g, bx, L.VY, L.VY + L.VH - 12, COL.barVideo, barW * 0.8);
         } else {
           vline(g, bx, L.SY, L.SY + L.SH, COL.beatSong);
           vline(g, bx, L.VY, L.VY + L.VH - 12, COL.beatVideo);
