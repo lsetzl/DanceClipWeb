@@ -55,7 +55,7 @@ async function cached<T>(key: string, compute: () => Promise<T>): Promise<T> {
 }
 
 export function analyzeMotion(file: File, progress?: (f: number) => void): Promise<Float32Array> {
-  return cached(cacheKey('motion', file), async () => {
+  return cached(cacheKey('motion2', file), async () => {
     const r = request({ type: 'motion', file }, [], progress);
     const m = await r.done;
     if (m.type !== 'motion') throw new Error('unexpected');

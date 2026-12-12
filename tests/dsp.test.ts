@@ -116,3 +116,20 @@ describe('小節の頭の推定', () => {
     expect(estimateBarPhase(beats, { chroma, low })).toBe(1);
   });
 });
+
+describe('frameDiff', async () => {
+  const { frameDiff } = await import('../src/dsp/motion');
+  const n = 64 * 36;
+  const base = Uint8Array.from({ length: n }, (_, i) => 30 + ((i * 37) % 180));
+  const expose = (a: Uint8Array) => a.map((v) => Math.min(255, Math.round(v * 1.12 + 6)));
+  const moved = base.slice();
+  for (let i = 0; i < 300; i++) moved[i * 3] = (moved[i * 3] + 90) % 256;
+
+  it('露出の変化をほぼ除く', () => {
+    expect(frameDiff(base, expose(base))).toBeLessThan(frameDiff(base, expose(base), false) * 0.1);
+  });
+  it('動きは残す', () => {
+    expect(frameDiff(base, moved)).toBe(frameDiff(base, moved, false));
+    expect(frameDiff(base, expose(moved))).toBeGreaterThan(frameDiff(base, moved) * 0.9);
+  });
+});
